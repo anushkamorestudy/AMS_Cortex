@@ -1,0 +1,17 @@
+# Snowflake CLI project definition for CRS Cortex Analyst
+# Deploy with:  snow streamlit deploy
+# Docs: https://docs.snowflake.com/en/developer-guide/snowflake-cli/streamlit/overview
+
+definition_version: 1
+
+streamlit:
+  name: CRS_CORTEX_ANALYST
+  database: AMS_GOLD
+  schema: GOLD
+  stage: STREAMLIT_STAGE
+  query_warehouse: COMPUTE_WH
+  main_file: CRS_CORTEX_ANALYST_APP.py
+  title: "CRS Driver Risk Intelligence"
+  artifacts:
+    - CRS_CORTEX_ANALYST_APP.py
+    - environment.yml

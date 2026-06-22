@@ -1,0 +1,1375 @@
+name: CRS_CORTEX_ANALYST_SEMANTIC_VIEW
+tables:
+  - name: DIM_BRANCH
+    description: The table contains records of branch locations and their associated attributes over time. Each record represents a versioned snapshot of a branch, capturing its geographic details (region, district, and state), assigned manager, and the effective date range for which that version of the record was valid.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: DIM_BRANCH
+    dimensions:
+      - name: BRANCH_ID
+        description: Natural business key. Maps to VOYAGER.BRANCH.BRANCH_ID.
+        expr: BRANCH_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - BR005
+          - BR002
+          - BR001
+      - name: BRANCH_KEY
+        description: Surrogate primary key generated from (branch_id, dbt_valid_from) using dbt_utils.generate_surrogate_key. Unique across all historical versions.
+        expr: BRANCH_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 3faba2b5ed7f540202cd8913f8509e77
+          - 9dd5c971a86332e14a7398a5cd3b4de0
+          - dbc7903b75af799be3195cac31fc3930
+      - name: BRANCH_NAME
+        description: Display name of the branch.
+        expr: BRANCH_NAME
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - Dallas North
+          - Atlanta Central
+          - Orlando South
+      - name: CURRENT_FLAG
+        description: Boolean. TRUE when this row is the current (most recent) version of the branch record, i.e., dbt_valid_to IS NULL.
+        expr: CURRENT_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+      - name: DISTRICT
+        description: District within the region.
+        expr: DISTRICT
+        data_type: VARCHAR(16777216)
+      - name: MANAGER_NAME
+        description: Full name of the branch manager at the time this snapshot was taken. Derived by joining to int_employees_unified on manager_id = employee_id. NULL if the manager record does not exist.
+        expr: MANAGER_NAME
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - David Brown
+          - James Wilson
+          - Maria Garcia
+      - name: REGION
+        description: Geographic region the branch belongs to.
+        expr: REGION
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - Mountain
+          - Midwest
+          - Southeast
+      - name: STATE
+        description: US state where the branch is located.
+        expr: STATE
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - GA
+          - FL
+          - TX
+    time_dimensions:
+      - name: EFFECTIVE_FROM
+        description: Start of the validity window for this branch version row. Maps to dbt_valid_from from the snap_branch snapshot.
+        expr: EFFECTIVE_FROM
+        data_type: TIMESTAMP_NTZ(9)
+      - name: EFFECTIVE_TO
+        description: End of the validity window (exclusive). NULL for the current active row. Maps to dbt_valid_to from snap_branch.
+        expr: EFFECTIVE_TO
+        data_type: TIMESTAMP_NTZ(9)
+    primary_key:
+      columns:
+        - BRANCH_KEY
+  - name: DIM_CLAIM_TYPE
+    description: The table contains records of claim type classifications used as a reference dimension. Each record represents a distinct claim type and includes its associated code, description, and originating source system.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: DIM_CLAIM_TYPE
+    dimensions:
+      - name: CLAIM_TYPE_CODE
+        description: Business key. The uppercased claim type code as it appears in the source systems (e.g., 'PROPERTY DAMAGE', 'BODILY INJURY', 'CARGO').
+        expr: CLAIM_TYPE_CODE
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - DAMAGE
+          - LOSS
+          - DELAY
+      - name: CLAIM_TYPE_DESC
+        description: Human-readable description derived from a CASE statement mapping claim_type_code to a descriptive label.
+        expr: CLAIM_TYPE_DESC
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - 'Unknown Claim Type: LOSS'
+          - 'Unknown Claim Type: DELAY'
+          - 'Unknown Claim Type: DAMAGE'
+      - name: CLAIM_TYPE_KEY
+        description: Surrogate primary key generated from claim_type_code using dbt_utils.generate_surrogate_key.
+        expr: CLAIM_TYPE_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - a9bec09f1dc309241c952d3828424945
+          - e3d507ddaf2e3d4d357b049cdeb0fb2e
+          - 806bb06d54f268f1d2ce74bde5b48f34
+      - name: SOURCE_SYSTEM
+        description: Source system from which this claim type was first observed. 'CMS', 'ACCIDENT_TRACKER', or 'BOTH' if present in both systems.
+        expr: SOURCE_SYSTEM
+        data_type: VARCHAR(16)
+        sample_values:
+          - CMS
+    primary_key:
+      columns:
+        - CLAIM_TYPE_KEY
+  - name: DIM_CRS_WEIGHT_CONFIG
+    description: The table contains records of versioned weight configurations used in CRS scoring. Each record captures the relative weights assigned to scoring components such as incidents, claims, moves, tenure, and time-based metrics, along with the effective date range and currency of each version.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: DIM_CRS_WEIGHT_CONFIG
+    dimensions:
+      - name: CURRENT_FLAG
+        description: Boolean. TRUE when this is the current active weight configuration.
+        expr: CURRENT_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+          - 'FALSE'
+      - name: VERSION
+        description: Business key. The weight configuration version string (e.g., 'v1.0'). Matches the crs_weight_version dbt variable in dbt_project.yml.
+        expr: VERSION
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - v1.0
+      - name: WEIGHT_CONFIG_KEY
+        description: Surrogate primary key generated from (version, dbt_valid_from) using dbt_utils.generate_surrogate_key.
+        expr: WEIGHT_CONFIG_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - db20ab0d5a72abe9844a654662411ba8
+          - 1ce0e0c92cbbdefbdaec29699cb65ef3
+    time_dimensions:
+      - name: EFFECTIVE_FROM
+        description: Start of the validity window for this weight configuration version.
+        expr: EFFECTIVE_FROM
+        data_type: DATE
+        sample_values:
+          - '2026-06-12'
+          - '2026-06-11'
+      - name: EFFECTIVE_TO
+        description: End of the validity window. NULL for the current active version.
+        expr: EFFECTIVE_TO
+        data_type: DATE
+        sample_values:
+          - '2026-06-12'
+    facts:
+      - name: CLAIM_WEIGHT
+        description: 'Weight for the HHG claims component. Current value: 0.10.'
+        expr: CLAIM_WEIGHT
+        data_type: NUMBER(2,1)
+        access_modifier: public_access
+        sample_values:
+          - '0.1'
+      - name: GREENZONE_WEIGHT
+        description: 'Weight for the GreenZone telematics score component. Current value: 0.30.'
+        expr: GREENZONE_WEIGHT
+        data_type: NUMBER(2,1)
+        access_modifier: public_access
+        sample_values:
+          - '0.3'
+      - name: HOURS_WEIGHT
+        description: 'Weight for the employee hours worked component. Current value: 0.05.'
+        expr: HOURS_WEIGHT
+        data_type: NUMBER(3,2)
+        access_modifier: public_access
+        sample_values:
+          - '0.05'
+      - name: INCIDENT_WEIGHT
+        description: 'Weight for the incident frequency component. Current value: 0.40.'
+        expr: INCIDENT_WEIGHT
+        data_type: NUMBER(2,1)
+        access_modifier: public_access
+        sample_values:
+          - '0.4'
+      - name: MINUTES_WEIGHT
+        description: 'Weight for the minutes analyzed (telematics coverage) component. Current value: 0.05.'
+        expr: MINUTES_WEIGHT
+        data_type: NUMBER(3,2)
+        access_modifier: public_access
+        sample_values:
+          - '0.05'
+      - name: MOVE_WEIGHT
+        description: 'Weight for the move count component. Current value: 0.05.'
+        expr: MOVE_WEIGHT
+        data_type: NUMBER(3,2)
+        access_modifier: public_access
+        sample_values:
+          - '0.05'
+      - name: TENURE_WEIGHT
+        description: 'Weight for the driver tenure component. Current value: 0.05.'
+        expr: TENURE_WEIGHT
+        data_type: NUMBER(3,2)
+        access_modifier: public_access
+        sample_values:
+          - '0.05'
+      - name: TOTAL_WEIGHT
+        description: The total weight value used in the configuration.
+        expr: TOTAL_WEIGHT
+        data_type: NUMBER(5,2)
+        access_modifier: public_access
+        sample_values:
+          - '1.00'
+    primary_key:
+      columns:
+        - WEIGHT_CONFIG_KEY
+  - name: DIM_DATE
+    description: The table contains a calendar dimension covering dates from 2018 through two years beyond the current date. Each record represents a single calendar date and includes standard calendar attributes such as day, week, month, quarter, and year, along with indicators for weekdays and holidays.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: DIM_DATE
+    dimensions:
+      - name: DATE_KEY
+        description: Integer surrogate key in YYYYMMDD format derived via TO_NUMBER(TO_CHAR(calendar_date, 'YYYYMMDD')). Used as the join key from fact tables to this dimension.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+        sample_values:
+          - '20180124'
+          - '20180519'
+          - '20180723'
+      - name: DAY
+        description: Day-of-month number (1-31) derived from DAY(calendar_date).
+        expr: DAY
+        data_type: NUMBER(2,0)
+        sample_values:
+          - '2'
+          - '1'
+          - '3'
+      - name: IS_HOLIDAY
+        description: Boolean placeholder. Always FALSE in the current implementation. Can be enriched in future iterations by joining to a holiday seed table.
+        expr: IS_HOLIDAY
+        data_type: BOOLEAN
+        sample_values:
+          - 'FALSE'
+      - name: IS_WEEKDAY
+        description: Boolean flag. TRUE when the day is Monday-Friday. Derived from DAYOFWEEK(calendar_date) NOT IN (0, 6) where Snowflake returns 0 = Sunday and 6 = Saturday.
+        expr: IS_WEEKDAY
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+          - 'FALSE'
+      - name: MONTH
+        description: Month number (1-12) derived from MONTH(calendar_date).
+        expr: MONTH
+        data_type: NUMBER(2,0)
+        sample_values:
+          - '2'
+          - '1'
+          - '3'
+      - name: MONTH_NAME
+        description: Abbreviated month name (e.g., 'Jan', 'Feb') from MONTHNAME(calendar_date).
+        expr: MONTH_NAME
+        data_type: VARCHAR(3)
+        sample_values:
+          - Feb
+          - Mar
+          - Jan
+      - name: QUARTER
+        description: Quarter number (1-4) derived from QUARTER(calendar_date).
+        expr: QUARTER
+        data_type: NUMBER(2,0)
+        sample_values:
+          - '1'
+          - '2'
+          - '3'
+      - name: WEEK
+        description: ISO week number (1-53) derived from WEEKISO(calendar_date). ISO weeks start on Monday and are aligned to ISO 8601 standard.
+        expr: WEEK
+        data_type: NUMBER(2,0)
+        sample_values:
+          - '1'
+          - '37'
+          - '2'
+      - name: YEAR
+        description: Four-digit calendar year derived from YEAR(calendar_date).
+        expr: YEAR
+        data_type: NUMBER(4,0)
+        sample_values:
+          - '2018'
+          - '2019'
+          - '2020'
+    time_dimensions:
+      - name: CALENDAR_DATE
+        description: The actual calendar date (DATE type).
+        expr: CALENDAR_DATE
+        data_type: DATE
+        sample_values:
+          - '2018-01-03'
+          - '2018-02-02'
+          - '2018-05-29'
+    primary_key:
+      columns:
+        - DATE_KEY
+  - name: DIM_DRIVER
+    description: The table contains records of driver profiles, representing a slowly changing dimension that tracks historical changes over time. Each record captures a single version of a driver's profile within a specific effective date range, including identity details, employment information such as hire and termination dates, job title, branch assignment, and active status.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: DIM_DRIVER
+    dimensions:
+      - name: ACTIVE_FLAG
+        description: Boolean. TRUE when the driver has no termination date or the termination date is in the future. Sourced from is_active in int_employees_unified.
+        expr: ACTIVE_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+      - name: BRANCH_ID
+        description: The identifier associated with a branch.
+        expr: BRANCH_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - BR001
+          - BR002
+          - BR005
+      - name: CURRENT_BRANCH_KEY
+        description: Surrogate key for the driver's current branch. Generated from branch_id using dbt_utils.generate_surrogate_key. Foreign key to dim_branch.branch_key.
+        expr: CURRENT_BRANCH_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 7bc4c7afc93126be21ad28290b26e90f
+          - 3bcfd3c1492ea95028552966c0a9f692
+          - 5ad250663fc82bab59adcb856c81472a
+      - name: CURRENT_FLAG
+        description: Boolean. TRUE when this row is the current (most recent) version of the driver record, i.e., dbt_valid_to IS NULL.
+        expr: CURRENT_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+      - name: DRIVER_ID
+        description: Alias for employee_id. Matches the DRIVER_ID column used in Netradyne and Accident Tracker source systems.
+        expr: DRIVER_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - EMP005
+          - EMP002
+          - EMP010
+      - name: DRIVER_KEY
+        description: Surrogate primary key generated from (employee_id, dbt_valid_from) using dbt_utils.generate_surrogate_key. Unique across all historical versions.
+        expr: DRIVER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 75fd205d67be88cc7ef4cd8ed7f84bf1
+          - 67c213d4757a36d2c6fe76ef439bfd16
+          - 5ae73018415c185197730a421d5afe03
+      - name: DRIVER_NAME
+        description: Full display name (TRIM(first_name || ' ' || last_name)).
+        expr: DRIVER_NAME
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - David Brown
+          - Thomas Wright
+          - Robert Johnson
+      - name: EMPLOYEE_ID
+        description: Natural business key. Maps to VOYAGER.EMPLOYEE.EMPLOYEE_ID.
+        expr: EMPLOYEE_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - EMP010
+          - EMP002
+          - EMP005
+      - name: FIRST_NAME
+        description: Driver's first name from the unified employee master.
+        expr: FIRST_NAME
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - Maria
+          - Thomas
+          - David
+      - name: JOB_TITLE
+        description: The driver's job title as recorded in the unified employee master.
+        expr: JOB_TITLE
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - MANAGER
+          - DRIVER
+      - name: LAST_NAME
+        description: Driver's last name from the unified employee master.
+        expr: LAST_NAME
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - Brown
+          - Garcia
+          - Wright
+      - name: SOURCE_SYSTEM
+        description: Originating source system for this driver record. 'VOYAGER' (source of truth) or 'CMS' (supplemental).
+        expr: SOURCE_SYSTEM
+        data_type: VARCHAR(7)
+        sample_values:
+          - VOYAGER
+      - name: TENURE_MONTHS
+        description: Number of complete months between hire_date and the snapshot effective_from date. Recomputed at snapshot time.
+        expr: TENURE_MONTHS
+        data_type: NUMBER(9,0)
+    time_dimensions:
+      - name: EFFECTIVE_FROM
+        description: Start of the validity window for this driver version row. Maps to dbt_valid_from from the snap_driver snapshot.
+        expr: EFFECTIVE_FROM
+        data_type: TIMESTAMP_NTZ(9)
+      - name: EFFECTIVE_TO
+        description: End of the validity window (exclusive). NULL for the current active row. Maps to dbt_valid_to from the snap_driver snapshot.
+        expr: EFFECTIVE_TO
+        data_type: TIMESTAMP_NTZ(9)
+      - name: HIRE_DATE
+        description: Date the driver was hired. Required for tenure calculations.
+        expr: HIRE_DATE
+        data_type: DATE
+        sample_values:
+          - '2018-06-15'
+          - '2019-11-03'
+          - '2023-01-09'
+      - name: TERMINATION_DATE
+        description: Date the driver was terminated. NULL if currently active.
+        expr: TERMINATION_DATE
+        data_type: DATE
+    primary_key:
+      columns:
+        - DRIVER_KEY
+  - name: DIM_RISK_TIER
+    description: The table contains records defining risk tier classifications used to categorize entities by risk level. Each record represents a historical version of a risk tier and includes the tier's name, score boundaries, recommended action, and the time period during which that definition was active.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: DIM_RISK_TIER
+    dimensions:
+      - name: ACTION_DESC
+        description: 'Recommended action for this risk tier. GREEN: ''Standard monitoring''. YELLOW: ''Coaching trigger''. RED: ''Intervention required''.'
+        expr: ACTION_DESC
+        data_type: VARCHAR(21)
+        sample_values:
+          - Coaching trigger
+          - Standard monitoring
+          - Intervention required
+      - name: CURRENT_FLAG
+        description: Boolean. TRUE when this is the current active version.
+        expr: CURRENT_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+          - 'FALSE'
+      - name: MAX_SCORE
+        description: Maximum composite risk score (inclusive) for this tier. GREEN=100, YELLOW=74, RED=49.
+        expr: MAX_SCORE
+        data_type: NUMBER(3,0)
+        sample_values:
+          - '49'
+          - '100'
+          - '74'
+      - name: MIN_SCORE
+        description: Minimum composite risk score (inclusive) to qualify for this tier. GREEN=75, YELLOW=50, RED=0.
+        expr: MIN_SCORE
+        data_type: NUMBER(2,0)
+        sample_values:
+          - '0'
+          - '50'
+          - '75'
+      - name: TIER_KEY
+        description: Surrogate primary key generated from (tier_name, dbt_valid_from) using dbt_utils.generate_surrogate_key. Unique across all historical versions.
+        expr: TIER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - fa48cdc955db294c6eed92c4fd67333b
+          - 60666771ae14e85c0e4662888964cfd2
+          - 71a8abdcc8274e98fd8903db41a5db72
+      - name: TIER_NAME
+        description: 'Business key. The risk tier label: GREEN, YELLOW, or RED. GREEN = CRS >= 75 (Low Risk). YELLOW = 50 <= CRS < 75 (Elevated Risk). RED = CRS < 50 (High Risk).'
+        expr: TIER_NAME
+        data_type: VARCHAR(6)
+        sample_values:
+          - RED
+          - GREEN
+          - YELLOW
+    time_dimensions:
+      - name: EFFECTIVE_FROM
+        description: Start of the validity window for this tier version row.
+        expr: EFFECTIVE_FROM
+        data_type: DATE
+        sample_values:
+          - '2026-06-12'
+          - '2026-06-11'
+      - name: EFFECTIVE_TO
+        description: End of the validity window. NULL for the current active row.
+        expr: EFFECTIVE_TO
+        data_type: DATE
+        sample_values:
+          - '2026-06-12'
+    primary_key:
+      columns:
+        - TIER_KEY
+  - name: DIM_SCORE_RUN
+    description: The table contains records of scoring pipeline execution runs, serving as a dimension table for tracking metadata about each run. Each record represents a single pipeline invocation and includes details about timing, versioning, configuration, and run status.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: DIM_SCORE_RUN
+    dimensions:
+      - name: PIPELINE_VERSION
+        description: Semantic version of the dbt project at time of execution. Sourced from the dbt_project.yml version field via crs_dbt and hardcoded version reference.
+        expr: PIPELINE_VERSION
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - crs_dbt-v1.0
+      - name: RUN_ID
+        description: The dbt invocation_id for this pipeline run. Unique identifier per dbt execution. Populated via 019ec9e0-f081-70c2-b55a-9d8dbc125ac6 Jinja variable.
+        expr: RUN_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - 019ebb46-5046-7820-b073-c41dbbc9a7b2
+          - 019ebb00-8c01-7940-a743-23df369f7b50
+          - 019ec9cd-4dcb-7661-b37c-b24d995ddc4e
+      - name: RUN_STATUS
+        description: Status of the score run. Hardcoded to 'COMPLETED' at insert time. Can be updated by post-run audit hooks in future iterations.
+        expr: RUN_STATUS
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - COMPLETED
+      - name: SCORE_RUN_KEY
+        description: Surrogate primary key generated from run_id using dbt_utils.generate_surrogate_key.
+        expr: SCORE_RUN_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 994f250ea091d43d9fe5f953f77e68ad
+          - b71c08ddb17766bf88fce168c27845fb
+          - be750c7312a63c4aa6c79c2900fbee76
+      - name: WEIGHT_CONFIG_KEY
+        description: Foreign key to dim_crs_weight_config. Links this score run to the specific weight configuration version used to produce the scores. Generated from the configured crs_weight_version variable.
+        expr: WEIGHT_CONFIG_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - db20ab0d5a72abe9844a654662411ba8
+    time_dimensions:
+      - name: RUN_TIMESTAMP
+        description: Wall-clock timestamp when the score run was executed. Populated via CURRENT_TIMESTAMP() at model execution time.
+        expr: RUN_TIMESTAMP
+        data_type: TIMESTAMP_NTZ(9)
+        sample_values:
+          - '2026-06-12 03:00:38.165000+00:00'
+          - '2026-06-14 22:43:04.923000+00:00'
+          - '2026-06-12 01:44:31.606000+00:00'
+      - name: SOURCE_SNAPSHOT_DATE
+        description: The calendar date on which this score run's source data snapshot was taken. Populated via CURRENT_DATE().
+        expr: SOURCE_SNAPSHOT_DATE
+        data_type: DATE
+        sample_values:
+          - '2026-06-12'
+          - '2026-06-14'
+    primary_key:
+      columns:
+        - SCORE_RUN_KEY
+  - name: FACT_BRANCH_CRS_DAILY
+    description: The table contains daily aggregated safety and performance scoring records at the branch level. Each record represents a single branch on a single date, capturing the average composite risk score, distribution of drivers across performance tiers, and counts of operational events such as incidents, claims, and moves.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: FACT_BRANCH_CRS_DAILY
+    dimensions:
+      - name: BRANCH_KEY
+        description: Surrogate key for the branch. Foreign key to dim_branch.
+        expr: BRANCH_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 3faba2b5ed7f540202cd8913f8509e77
+          - adf6ac2fa40acafc0339931974911905
+          - dbc7903b75af799be3195cac31fc3930
+      - name: CLAIM_COUNT
+        description: Total number of HHG claims across all branch drivers in the reporting period.
+        expr: CLAIM_COUNT
+        data_type: NUMBER(30,0)
+        sample_values:
+          - '0'
+      - name: DATE_KEY
+        description: Integer date key (YYYYMMDD). Foreign key to dim_date.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+        sample_values:
+          - '20260612'
+          - '20260614'
+      - name: GREEN_DRIVER_COUNT
+        description: Number of drivers in GREEN tier (composite_risk_score >= 75) on this date.
+        expr: GREEN_DRIVER_COUNT
+        data_type: NUMBER(18,0)
+        sample_values:
+          - '0'
+      - name: INCIDENT_COUNT
+        description: Total number of incidents across all branch drivers in the reporting period.
+        expr: INCIDENT_COUNT
+        data_type: NUMBER(30,0)
+        sample_values:
+          - '0'
+      - name: MOVE_COUNT
+        description: Total number of completed moves across all branch drivers in the reporting period.
+        expr: MOVE_COUNT
+        data_type: NUMBER(30,0)
+        sample_values:
+          - '0'
+      - name: RED_DRIVER_COUNT
+        description: Number of drivers in RED tier (composite_risk_score < 50) on this date.
+        expr: RED_DRIVER_COUNT
+        data_type: NUMBER(18,0)
+        sample_values:
+          - '0'
+          - '4'
+          - '2'
+      - name: TOTAL_DRIVER_COUNT
+        description: Total number of drivers scored for this branch on this date.
+        expr: TOTAL_DRIVER_COUNT
+        data_type: NUMBER(18,0)
+        sample_values:
+          - '4'
+      - name: YELLOW_DRIVER_COUNT
+        description: Number of drivers in YELLOW tier (50 <= composite_risk_score < 75) on this date.
+        expr: YELLOW_DRIVER_COUNT
+        data_type: NUMBER(18,0)
+        sample_values:
+          - '0'
+          - '2'
+          - '4'
+    time_dimensions:
+      - name: DBT_UPDATED_AT
+        description: The timestamp indicating when the record was last updated by dbt.
+        expr: DBT_UPDATED_AT
+        data_type: TIMESTAMP_NTZ(9)
+        sample_values:
+          - '2026-06-14 23:04:50.024000+00:00'
+    facts:
+      - name: AVG_CRS_SCORE
+        description: Average composite_risk_score across all drivers scored in this branch on this date. Branch-level risk indicator.
+        expr: AVG_CRS_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '50.66'
+          - '51.12'
+          - '48.32'
+    metrics:
+      - name: AVG_BRANCH_CRS
+        description: Average CRS score across branches. Useful for fleet-wide risk comparison.
+        expr: AVG(AVG_CRS_SCORE)
+        access_modifier: public_access
+      - name: TOTAL_RED_DRIVERS
+        description: Total count of drivers in the RED (high risk) tier across all branches.
+        expr: SUM(RED_DRIVER_COUNT)
+        access_modifier: public_access
+  - name: FACT_DAILY_DRIVER_EXPOSURE
+    description: The table contains daily exposure records for individual drivers, capturing their activity and tenure metrics on a per-day basis. Each record combines worked hours, analyzed driving minutes, and tenure duration to represent a single driver's exposure for a given day.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: FACT_DAILY_DRIVER_EXPOSURE
+    dimensions:
+      - name: DATE_KEY
+        description: Integer date key (YYYYMMDD) derived from exposure_date. Foreign key to dim_date.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+        sample_values:
+          - '20250114'
+          - '20250113'
+      - name: DRIVER_KEY
+        description: Surrogate key for the driver. Foreign key to dim_driver (current record).
+        expr: DRIVER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 75fd205d67be88cc7ef4cd8ed7f84bf1
+          - 7b46fd458bf85469c64485ab58a7e207
+          - 0673d563a5dc10e9556ca898dcf8fcfb
+      - name: MINUTES_ANALYZED
+        description: Minutes of telematics data analyzed for the driver on this date. NULL if no Netradyne data exists for this driver-date combination.
+        expr: MINUTES_ANALYZED
+        data_type: NUMBER(38,0)
+      - name: TENURE_DAYS
+        description: Number of days between hire_date and exposure_date for this driver. Derived from int_employees_unified. NULL if employee not found.
+        expr: TENURE_DAYS
+        data_type: NUMBER(9,0)
+        sample_values:
+          - '2136'
+          - '1636'
+          - '1898'
+    time_dimensions:
+      - name: DBT_UPDATED_AT
+        description: The timestamp indicating when the record was last updated by dbt.
+        expr: DBT_UPDATED_AT
+        data_type: TIMESTAMP_NTZ(9)
+        sample_values:
+          - '2026-06-12 01:44:31.363000+00:00'
+    facts:
+      - name: HOURS_WORKED
+        description: Hours worked by the driver on this date. Sourced from CMS.EMPLOYEE_HOURS.
+        expr: HOURS_WORKED
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '10'
+          - '8.5'
+          - '8'
+    metrics:
+      - name: AVG_DAILY_HOURS
+        description: Average daily hours worked per driver.
+        expr: AVG(HOURS_WORKED)
+        access_modifier: public_access
+      - name: TOTAL_HOURS_WORKED
+        description: Total hours worked by drivers across all days.
+        expr: SUM(HOURS_WORKED)
+        access_modifier: public_access
+  - name: FACT_DRIVER_CRS_SCORECARD
+    description: The table contains records of driver risk scorecards, with one record per driver per scoring date. Each record captures component scores across categories such as incidents, green zone compliance, claims, move activity, tenure, and time-based metrics, which are combined into a composite risk score used to classify drivers into risk tiers.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: FACT_DRIVER_CRS_SCORECARD
+    dimensions:
+      - name: BRANCH_KEY
+        description: Surrogate key for the driver's assigned branch. Foreign key to dim_branch (current SCD-2 record where dbt_valid_to IS NULL).
+        expr: BRANCH_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 03ad03e9550a851e0e0113ba90b08682
+          - 3faba2b5ed7f540202cd8913f8509e77
+          - 9dd5c971a86332e14a7398a5cd3b4de0
+      - name: DATE_KEY
+        description: Integer date surrogate key (YYYYMMDD) derived from scoring_date. Foreign key to dim_date.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+        sample_values:
+          - '20260612'
+          - '20260614'
+      - name: DRIVER_KEY
+        description: Surrogate key for the driver (employee). Foreign key to dim_driver (current SCD-2 record where dbt_valid_to IS NULL).
+        expr: DRIVER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 5ae73018415c185197730a421d5afe03
+          - 75fd205d67be88cc7ef4cd8ed7f84bf1
+          - 7f9ab87f725a16ff5d6069366f2a2081
+      - name: LOW_CONFIDENCE_FLAG
+        description: Boolean. TRUE when total_minutes_analyzed < crs_min_minutes_analyzed (default 60 minutes). Score reliability may be reduced.
+        expr: LOW_CONFIDENCE_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+      - name: MISSING_GREENZONE_FLAG
+        description: Boolean. TRUE when the driver had no qualifying GreenZone telematics data in the reporting period. GreenZone component defaults to 50 (population mid-point) when this flag is TRUE.
+        expr: MISSING_GREENZONE_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'TRUE'
+      - name: SCORE_RUN_KEY
+        description: Surrogate key identifying the dbt invocation that produced this score. Foreign key to dim_score_run. Enables audit traceability per run.
+        expr: SCORE_RUN_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - be750c7312a63c4aa6c79c2900fbee76
+      - name: TIER_KEY
+        description: Surrogate key for the risk tier assigned to this score. Foreign key to dim_risk_tier (matched on tier_name = crs_tier).
+        expr: TIER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 60666771ae14e85c0e4662888964cfd2
+          - 608c3548aa64403f56806ca38b09b1eb
+          - cb339b8ae874383569520d868945b1c8
+      - name: WEIGHT_CONFIG_KEY
+        description: Surrogate key for the CRS weight configuration active at scoring time. Foreign key to dim_crs_weight_config (current record).
+        expr: WEIGHT_CONFIG_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - db20ab0d5a72abe9844a654662411ba8
+    time_dimensions:
+      - name: DBT_UPDATED_AT
+        description: The timestamp indicating when the record was last updated by dbt.
+        expr: DBT_UPDATED_AT
+        data_type: TIMESTAMP_NTZ(9)
+        sample_values:
+          - '2026-06-12 05:25:46.261000+00:00'
+          - '2026-06-14 23:04:38.863000+00:00'
+    facts:
+      - name: CLAIM_SCORE
+        description: Weighted HHG claims component. Equals normalized_claim_score multiplied by the claim weight (0.10). Range 0-10.
+        expr: CLAIM_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '5'
+      - name: COMPOSITE_RISK_SCORE
+        description: Final Composite Risk Score on a 0-100 scale. Sum of all seven weighted component scores. Higher value = safer / lower risk driver.
+        expr: COMPOSITE_RISK_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '49.13'
+          - '51.08'
+          - '52.5'
+      - name: GREENZONE_SCORE
+        description: Weighted GreenZone telematics component. Equals normalized_greenzone_score multiplied by the greenzone weight (0.30). Range 0-30.
+        expr: GREENZONE_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '15'
+      - name: HOURS_SCORE
+        description: Weighted employee hours component. Equals normalized_hours_score multiplied by the hours weight (0.05). Range 0-5.
+        expr: HOURS_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '2.5'
+      - name: INCIDENT_SCORE
+        description: Weighted incident frequency component. Equals normalized_incident_score multiplied by the incident weight (0.40). Range 0-40.
+        expr: INCIDENT_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '20'
+      - name: MINUTES_SCORE
+        description: Weighted minutes analyzed component. Equals normalized_minutes_score multiplied by the minutes weight (0.05). Range 0-5.
+        expr: MINUTES_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '2.5'
+      - name: MOVE_SCORE
+        description: Weighted move count component. Equals normalized_move_score multiplied by the move weight (0.05). Range 0-5.
+        expr: MOVE_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '2.5'
+      - name: TENURE_SCORE
+        description: Weighted tenure component. Equals normalized_tenure_score multiplied by the tenure weight (0.05). Range 0-5.
+        expr: TENURE_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '1.6283'
+          - '5'
+          - '2.9729'
+    metrics:
+      - name: AVG_COMPOSITE_RISK_SCORE
+        description: Average Composite Risk Score across drivers. Higher values indicate safer drivers.
+        expr: AVG(COMPOSITE_RISK_SCORE)
+        access_modifier: public_access
+      - name: PCT_LOW_CONFIDENCE_SCORES
+        description: Percentage of scorecards flagged as low confidence due to insufficient telematics minutes.
+        expr: 100.0 * SUM(CASE WHEN LOW_CONFIDENCE_FLAG = TRUE THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)
+        access_modifier: public_access
+      - name: TOTAL_DRIVERS_SCORED
+        description: Total number of unique drivers who received a CRS score.
+        expr: COUNT(DISTINCT DRIVER_KEY)
+        access_modifier: public_access
+  - name: FACT_HHG_CLAIM
+    description: The table contains records of household goods (HHG) claims at the individual claim level. Each record captures a single claim and includes details about the associated driver, branch, and claim type, along with the claim amount and status.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: FACT_HHG_CLAIM
+    dimensions:
+      - name: BRANCH_KEY
+        description: Surrogate key for the branch associated with the claim. Foreign key to dim_branch (current record).
+        expr: BRANCH_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 9dd5c971a86332e14a7398a5cd3b4de0
+          - adf6ac2fa40acafc0339931974911905
+          - 3faba2b5ed7f540202cd8913f8509e77
+      - name: CLAIM_ID
+        description: Natural primary key from CMS.HHG_CLAIM.
+        expr: CLAIM_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - CLM006
+          - CLM001
+          - CLM003
+      - name: CLAIM_STATUS
+        description: Current status of the claim (OPEN or CLOSED).
+        expr: CLAIM_STATUS
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - OPEN
+          - CLOSED
+      - name: CLAIM_TYPE_KEY
+        description: Surrogate key for the claim type. Foreign key to dim_claim_type. May be NULL if claim_type is not mapped.
+        expr: CLAIM_TYPE_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - a9bec09f1dc309241c952d3828424945
+          - e3d507ddaf2e3d4d357b049cdeb0fb2e
+          - 806bb06d54f268f1d2ce74bde5b48f34
+      - name: DATE_KEY
+        description: Integer date key (YYYYMMDD) derived from claim_date. Foreign key to dim_date.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+        sample_values:
+          - '20250102'
+          - '20241105'
+          - '20241220'
+      - name: DRIVER_KEY
+        description: Surrogate key for the driver (employee) who filed the claim. Foreign key to dim_driver (current record).
+        expr: DRIVER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 75fd205d67be88cc7ef4cd8ed7f84bf1
+          - 0673d563a5dc10e9556ca898dcf8fcfb
+          - aaa69c354880629d820a5a21ae9cded7
+    time_dimensions:
+      - name: DBT_UPDATED_AT
+        description: The timestamp indicating when the record was last updated by the dbt transformation process.
+        expr: DBT_UPDATED_AT
+        data_type: TIMESTAMP_NTZ(9)
+        sample_values:
+          - '2026-06-12 01:44:32.351000+00:00'
+    facts:
+      - name: CLAIM_AMOUNT
+        description: Dollar amount of the HHG claim. May be NULL if not yet assessed.
+        expr: CLAIM_AMOUNT
+        data_type: FLOAT
+        access_modifier: public_access
+        sample_values:
+          - '4500'
+          - '1250'
+          - '2100'
+    metrics:
+      - name: AVG_CLAIM_AMOUNT
+        description: Average dollar amount per HHG claim.
+        expr: AVG(CLAIM_AMOUNT)
+        access_modifier: public_access
+      - name: TOTAL_CLAIM_AMOUNT
+        description: Total dollar amount of all HHG claims.
+        expr: SUM(CLAIM_AMOUNT)
+        access_modifier: public_access
+      - name: TOTAL_CLAIMS
+        description: Total count of HHG claims filed.
+        expr: COUNT(CLAIM_ID)
+        access_modifier: public_access
+    primary_key:
+      columns:
+        - DATE_KEY
+  - name: FACT_INCIDENT
+    description: The table contains records of individual incidents, each representing a single reported event. Records are categorized by associated driver, branch, and claim type, and include details on fault determination, liability status, and overall incident status.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: FACT_INCIDENT
+    dimensions:
+      - name: AT_FAULT_FLAG
+        description: Boolean. TRUE when the driver was determined to be at fault.
+        expr: AT_FAULT_FLAG
+        data_type: BOOLEAN
+        sample_values:
+          - 'FALSE'
+      - name: BRANCH_KEY
+        description: Surrogate key for the branch associated with the incident. Foreign key to dim_branch (current record).
+        expr: BRANCH_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - adf6ac2fa40acafc0339931974911905
+          - 9dd5c971a86332e14a7398a5cd3b4de0
+          - 3faba2b5ed7f540202cd8913f8509e77
+      - name: CLAIM_TYPE_KEY
+        description: Surrogate key for the claim type associated with the incident. Foreign key to dim_claim_type. Joined via claim_type_code. May be NULL if claim_type_code is not present on the incident record.
+        expr: CLAIM_TYPE_KEY
+        data_type: VARCHAR(32)
+      - name: DATE_KEY
+        description: Integer date key (YYYYMMDD) derived from incident_date. Foreign key to dim_date.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+        sample_values:
+          - '20250111'
+          - '20240915'
+          - '20250108'
+      - name: DRIVER_KEY
+        description: Surrogate key for the driver involved. Foreign key to dim_driver (current record, dbt_valid_to IS NULL).
+        expr: DRIVER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - aaa69c354880629d820a5a21ae9cded7
+          - 0673d563a5dc10e9556ca898dcf8fcfb
+          - 75fd205d67be88cc7ef4cd8ed7f84bf1
+      - name: INCIDENT_ID
+        description: Natural primary key from ACCIDENT_TRACKER.INCIDENT_TRACKER.
+        expr: INCIDENT_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - INC008
+          - INC001
+          - INC007
+      - name: LIABILITY_STATUS
+        description: Uppercased liability determination (AT-FAULT, NOT-AT-FAULT, PENDING).
+        expr: LIABILITY_STATUS
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - NOT-AT-FAULT
+          - PENDING
+          - AT-FAULT
+      - name: STATUS
+        description: Current status of the incident record (OPEN, CLOSED).
+        expr: STATUS
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - CLOSED
+          - OPEN
+    time_dimensions:
+      - name: DBT_UPDATED_AT
+        description: The timestamp indicating when the record was last updated by the dbt transformation process.
+        expr: DBT_UPDATED_AT
+        data_type: TIMESTAMP_NTZ(9)
+        sample_values:
+          - '2026-06-12 01:44:32.469000+00:00'
+    metrics:
+      - name: AT_FAULT_INCIDENTS
+        description: Count of incidents where the driver was determined to be at fault.
+        expr: SUM(CASE WHEN AT_FAULT_FLAG = TRUE THEN 1 ELSE 0 END)
+        access_modifier: public_access
+      - name: AT_FAULT_RATE
+        description: Percentage of incidents where the driver was at fault.
+        expr: 100.0 * SUM(CASE WHEN AT_FAULT_FLAG = TRUE THEN 1 ELSE 0 END) / NULLIF(COUNT(INCIDENT_ID), 0)
+        access_modifier: public_access
+      - name: TOTAL_INCIDENTS
+        description: Total count of reported incidents.
+        expr: COUNT(INCIDENT_ID)
+        access_modifier: public_access
+    primary_key:
+      columns:
+        - DATE_KEY
+  - name: FACT_MOVE
+    description: The table contains records of completed move events, each representing a single move transaction. Records are categorized by move type and include associated details about the driver and branch involved, along with a count measure and date context.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: FACT_MOVE
+    dimensions:
+      - name: BRANCH_KEY
+        description: Surrogate key for the branch associated with the move. Foreign key to dim_branch (current record).
+        expr: BRANCH_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - 3faba2b5ed7f540202cd8913f8509e77
+          - dbc7903b75af799be3195cac31fc3930
+          - adf6ac2fa40acafc0339931974911905
+      - name: DATE_KEY
+        description: Integer date key (YYYYMMDD) derived from move_date. Foreign key to dim_date.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+        sample_values:
+          - '20250109'
+          - '20250107'
+          - '20250106'
+      - name: DRIVER_KEY
+        description: Surrogate key for the driver who completed the move. Foreign key to dim_driver (current record).
+        expr: DRIVER_KEY
+        data_type: VARCHAR(32)
+        sample_values:
+          - aaa69c354880629d820a5a21ae9cded7
+          - 0673d563a5dc10e9556ca898dcf8fcfb
+          - 70625463dfe2ec6ba94c344d7053bb87
+      - name: MOVE_COUNT
+        description: Always 1 at the move-grain level. Sum this column at aggregation to count total moves per driver/branch/period.
+        expr: MOVE_COUNT
+        data_type: NUMBER(1,0)
+        sample_values:
+          - '1'
+      - name: MOVE_ID
+        description: Natural primary key from CMS.MOVE.
+        expr: MOVE_ID
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - MOV001
+          - MOV002
+          - MOV004
+      - name: MOVE_TYPE
+        description: Type of move (LOCAL, LONG-DISTANCE, STORAGE).
+        expr: MOVE_TYPE
+        data_type: VARCHAR(16777216)
+        sample_values:
+          - LOCAL
+          - LONG DISTANCE
+          - COMMERCIAL
+    time_dimensions:
+      - name: DBT_UPDATED_AT
+        description: The timestamp indicating when the record was last updated by dbt.
+        expr: DBT_UPDATED_AT
+        data_type: TIMESTAMP_NTZ(9)
+        sample_values:
+          - '2026-06-14 23:04:38.375000+00:00'
+    metrics:
+      - name: TOTAL_MOVES
+        description: Total count of completed moves.
+        expr: SUM(MOVE_COUNT)
+        access_modifier: public_access
+    primary_key:
+      columns:
+        - DRIVER_KEY
+    unique_keys:
+      - columns:
+          - BRANCH_KEY
+      - columns:
+          - DATE_KEY
+  - name: FACT_TELEMATICS_GREENZONE
+    description: The table contains daily telematics records tracking driver performance within a GreenZone scoring system. Each record represents a single driver on a given date and includes a performance score, the duration of analyzed driving activity, and an alert count.
+    base_table:
+      database: AMS_GOLD
+      schema: GOLD
+      table: FACT_TELEMATICS_GREENZONE
+    dimensions:
+      - name: ALERT_COUNT
+        description: Number of telematics alerts recorded during the score period.
+        expr: ALERT_COUNT
+        data_type: NUMBER(38,0)
+      - name: DATE_KEY
+        description: Integer date key (YYYYMMDD) derived from score_date. Foreign key to dim_date.
+        expr: DATE_KEY
+        data_type: NUMBER(38,0)
+      - name: DRIVER_KEY
+        description: Surrogate key for the driver. Foreign key to dim_driver (current record).
+        expr: DRIVER_KEY
+        data_type: VARCHAR(32)
+      - name: LOW_CONFIDENCE_FLAG
+        description: Boolean. TRUE when minutes_analyzed < crs_min_minutes_analyzed (60). Low-confidence records are present but excluded from CRS GreenZone averages.
+        expr: LOW_CONFIDENCE_FLAG
+        data_type: BOOLEAN
+      - name: MINUTES_ANALYZED
+        description: Minutes of driving data analyzed for this score period. Excluded records have zero or NULL minutes (filtered at Silver).
+        expr: MINUTES_ANALYZED
+        data_type: NUMBER(38,0)
+    time_dimensions:
+      - name: DBT_UPDATED_AT
+        description: The timestamp indicating when the record was last updated by the dbt transformation process.
+        expr: DBT_UPDATED_AT
+        data_type: TIMESTAMP_NTZ(9)
+    facts:
+      - name: GREENZONE_SCORE
+        description: Cleaned GreenZone score for the day (greenscore_cleaned from Silver). Sentinel value -1 replaced with NULL. Range 0-100 when not NULL.
+        expr: GREENZONE_SCORE
+        data_type: FLOAT
+        access_modifier: public_access
+    metrics:
+      - name: AVG_GREENZONE_SCORE
+        description: Average GreenZone telematics score. Higher scores indicate safer driving behavior.
+        expr: AVG(GREENZONE_SCORE)
+        access_modifier: public_access
+      - name: TOTAL_ALERTS
+        description: Total telematics alerts recorded across all drivers and dates.
+        expr: SUM(ALERT_COUNT)
+        access_modifier: public_access
+relationships:
+  - name: DRIVER_TO_BRANCH
+    left_table: DIM_DRIVER
+    right_table: DIM_BRANCH
+    relationship_columns:
+      - left_column: CURRENT_BRANCH_KEY
+        right_column: BRANCH_KEY
+    join_type: left_outer
+  - name: BRANCH_DAILY_TO_BRANCH
+    left_table: FACT_BRANCH_CRS_DAILY
+    right_table: DIM_BRANCH
+    relationship_columns:
+      - left_column: BRANCH_KEY
+        right_column: BRANCH_KEY
+    join_type: left_outer
+  - name: BRANCH_DAILY_TO_DATE
+    left_table: FACT_BRANCH_CRS_DAILY
+    right_table: DIM_DATE
+    relationship_columns:
+      - left_column: DATE_KEY
+        right_column: DATE_KEY
+    join_type: left_outer
+  - name: EXPOSURE_TO_DATE
+    left_table: FACT_DAILY_DRIVER_EXPOSURE
+    right_table: DIM_DATE
+    relationship_columns:
+      - left_column: DATE_KEY
+        right_column: DATE_KEY
+    join_type: left_outer
+  - name: EXPOSURE_TO_DRIVER
+    left_table: FACT_DAILY_DRIVER_EXPOSURE
+    right_table: DIM_DRIVER
+    relationship_columns:
+      - left_column: DRIVER_KEY
+        right_column: DRIVER_KEY
+    join_type: left_outer
+  - name: SCORECARD_TO_BRANCH
+    left_table: FACT_DRIVER_CRS_SCORECARD
+    right_table: DIM_BRANCH
+    relationship_columns:
+      - left_column: BRANCH_KEY
+        right_column: BRANCH_KEY
+    join_type: left_outer
+  - name: SCORECARD_TO_DATE
+    left_table: FACT_DRIVER_CRS_SCORECARD
+    right_table: DIM_DATE
+    relationship_columns:
+      - left_column: DATE_KEY
+        right_column: DATE_KEY
+    join_type: left_outer
+  - name: SCORECARD_TO_DRIVER
+    left_table: FACT_DRIVER_CRS_SCORECARD
+    right_table: DIM_DRIVER
+    relationship_columns:
+      - left_column: DRIVER_KEY
+        right_column: DRIVER_KEY
+    join_type: left_outer
+  - name: SCORECARD_TO_RISK_TIER
+    left_table: FACT_DRIVER_CRS_SCORECARD
+    right_table: DIM_RISK_TIER
+    relationship_columns:
+      - left_column: TIER_KEY
+        right_column: TIER_KEY
+    join_type: left_outer
+  - name: SCORECARD_TO_SCORE_RUN
+    left_table: FACT_DRIVER_CRS_SCORECARD
+    right_table: DIM_SCORE_RUN
+    relationship_columns:
+      - left_column: SCORE_RUN_KEY
+        right_column: SCORE_RUN_KEY
+    join_type: left_outer
+  - name: SCORECARD_TO_WEIGHT_CONFIG
+    left_table: FACT_DRIVER_CRS_SCORECARD
+    right_table: DIM_CRS_WEIGHT_CONFIG
+    relationship_columns:
+      - left_column: WEIGHT_CONFIG_KEY
+        right_column: WEIGHT_CONFIG_KEY
+    join_type: left_outer
+  - name: CLAIM_TO_BRANCH
+    left_table: FACT_HHG_CLAIM
+    right_table: DIM_BRANCH
+    relationship_columns:
+      - left_column: BRANCH_KEY
+        right_column: BRANCH_KEY
+    join_type: left_outer
+  - name: CLAIM_TO_CLAIM_TYPE
+    left_table: FACT_HHG_CLAIM
+    right_table: DIM_CLAIM_TYPE
+    relationship_columns:
+      - left_column: CLAIM_TYPE_KEY
+        right_column: CLAIM_TYPE_KEY
+    join_type: left_outer
+  - name: CLAIM_TO_DATE
+    left_table: FACT_HHG_CLAIM
+    right_table: DIM_DATE
+    relationship_columns:
+      - left_column: DATE_KEY
+        right_column: DATE_KEY
+    join_type: left_outer
+  - name: CLAIM_TO_DRIVER
+    left_table: FACT_HHG_CLAIM
+    right_table: DIM_DRIVER
+    relationship_columns:
+      - left_column: DRIVER_KEY
+        right_column: DRIVER_KEY
+    join_type: left_outer
+  - name: INCIDENT_TO_BRANCH
+    left_table: FACT_INCIDENT
+    right_table: DIM_BRANCH
+    relationship_columns:
+      - left_column: BRANCH_KEY
+        right_column: BRANCH_KEY
+    join_type: left_outer
+  - name: INCIDENT_TO_CLAIM_TYPE
+    left_table: FACT_INCIDENT
+    right_table: DIM_CLAIM_TYPE
+    relationship_columns:
+      - left_column: CLAIM_TYPE_KEY
+        right_column: CLAIM_TYPE_KEY
+    join_type: left_outer
+  - name: INCIDENT_TO_DATE
+    left_table: FACT_INCIDENT
+    right_table: DIM_DATE
+    relationship_columns:
+      - left_column: DATE_KEY
+        right_column: DATE_KEY
+    join_type: left_outer
+  - name: INCIDENT_TO_DRIVER
+    left_table: FACT_INCIDENT
+    right_table: DIM_DRIVER
+    relationship_columns:
+      - left_column: DRIVER_KEY
+        right_column: DRIVER_KEY
+    join_type: left_outer
+  - name: MOVE_TO_BRANCH
+    left_table: FACT_MOVE
+    right_table: DIM_BRANCH
+    relationship_columns:
+      - left_column: BRANCH_KEY
+        right_column: BRANCH_KEY
+    join_type: left_outer
+  - name: MOVE_TO_DATE
+    left_table: FACT_MOVE
+    right_table: DIM_DATE
+    relationship_columns:
+      - left_column: DATE_KEY
+        right_column: DATE_KEY
+    join_type: left_outer
+  - name: MOVE_TO_DRIVER
+    left_table: FACT_MOVE
+    right_table: DIM_DRIVER
+    relationship_columns:
+      - left_column: DRIVER_KEY
+        right_column: DRIVER_KEY
+    join_type: left_outer
+  - name: TELEMATICS_TO_DATE
+    left_table: FACT_TELEMATICS_GREENZONE
+    right_table: DIM_DATE
+    relationship_columns:
+      - left_column: DATE_KEY
+        right_column: DATE_KEY
+    join_type: left_outer
+  - name: TELEMATICS_TO_DRIVER
+    left_table: FACT_TELEMATICS_GREENZONE
+    right_table: DIM_DRIVER
+    relationship_columns:
+      - left_column: DRIVER_KEY
+        right_column: DRIVER_KEY
+    join_type: left_outer
+verified_queries:
+  - name: '"What is the average composite risk score by branch?"'
+    sql: SELECT DIM_BRANCH.BRANCH_NAME, AVG(FACT_DRIVER_CRS_SCORECARD.COMPOSITE_RISK_SCORE) AS avg_crs FROM FACT_DRIVER_CRS_SCORECARD JOIN DIM_BRANCH ON FACT_DRIVER_CRS_SCORECARD.BRANCH_KEY = DIM_BRANCH.BRANCH_KEY GROUP BY DIM_BRANCH.BRANCH_NAME ORDER BY avg_crs DESC
+    question: What is the average composite risk score by branch?
+    verified_at: 1781520304
+    use_as_onboarding_question: true
+  - name: '"Which drivers are in the RED risk tier?"'
+    sql: SELECT DIM_DRIVER.DRIVER_NAME, DIM_DRIVER.BRANCH_ID, FACT_DRIVER_CRS_SCORECARD.COMPOSITE_RISK_SCORE, DIM_RISK_TIER.TIER_NAME FROM FACT_DRIVER_CRS_SCORECARD JOIN DIM_DRIVER ON FACT_DRIVER_CRS_SCORECARD.DRIVER_KEY = DIM_DRIVER.DRIVER_KEY JOIN DIM_RISK_TIER ON FACT_DRIVER_CRS_SCORECARD.TIER_KEY = DIM_RISK_TIER.TIER_KEY WHERE DIM_RISK_TIER.TIER_NAME = 'RED' ORDER BY FACT_DRIVER_CRS_SCORECARD.COMPOSITE_RISK_SCORE ASC
+    question: Which drivers are in the RED risk tier?
+    verified_at: 1781520304
+    use_as_onboarding_question: true
+  - name: '"How many incidents occurred by month?"'
+    sql: SELECT DIM_DATE.YEAR, DIM_DATE.MONTH, DIM_DATE.MONTH_NAME, COUNT(FACT_INCIDENT.INCIDENT_ID) AS incident_count FROM FACT_INCIDENT JOIN DIM_DATE ON FACT_INCIDENT.DATE_KEY = DIM_DATE.DATE_KEY GROUP BY DIM_DATE.YEAR, DIM_DATE.MONTH, DIM_DATE.MONTH_NAME ORDER BY DIM_DATE.YEAR, DIM_DATE.MONTH
+    question: How many incidents occurred by month?
+    verified_at: 1781520304
+    use_as_onboarding_question: true
+  - name: '"What is the total claim amount by branch?"'
+    sql: SELECT DIM_BRANCH.BRANCH_NAME, COUNT(FACT_HHG_CLAIM.CLAIM_ID) AS claim_count, SUM(FACT_HHG_CLAIM.CLAIM_AMOUNT) AS total_amount FROM FACT_HHG_CLAIM JOIN DIM_BRANCH ON FACT_HHG_CLAIM.BRANCH_KEY = DIM_BRANCH.BRANCH_KEY GROUP BY DIM_BRANCH.BRANCH_NAME ORDER BY total_amount DESC
+    question: What is the total claim amount by branch?
+    verified_at: 1781520304
+    use_as_onboarding_question: false
+  - name: '"Show me the distribution of drivers across risk tiers"'
+    sql: SELECT DIM_RISK_TIER.TIER_NAME, COUNT(DISTINCT FACT_DRIVER_CRS_SCORECARD.DRIVER_KEY) AS driver_count FROM FACT_DRIVER_CRS_SCORECARD JOIN DIM_RISK_TIER ON FACT_DRIVER_CRS_SCORECARD.TIER_KEY = DIM_RISK_TIER.TIER_KEY GROUP BY DIM_RISK_TIER.TIER_NAME ORDER BY DIM_RISK_TIER.TIER_NAME
+    question: Show me the distribution of drivers across risk tiers
+    verified_at: 1781520305
+    use_as_onboarding_question: true
+  - name: '"What is the at-fault incident rate by branch?"'
+    sql: SELECT DIM_BRANCH.BRANCH_NAME, COUNT(FACT_INCIDENT.INCIDENT_ID) AS total_incidents, SUM(CASE WHEN FACT_INCIDENT.AT_FAULT_FLAG = TRUE THEN 1 ELSE 0 END) AS at_fault_count, 100.0 * SUM(CASE WHEN FACT_INCIDENT.AT_FAULT_FLAG = TRUE THEN 1 ELSE 0 END) / NULLIF(COUNT(FACT_INCIDENT.INCIDENT_ID), 0) AS at_fault_pct FROM FACT_INCIDENT JOIN DIM_BRANCH ON FACT_INCIDENT.BRANCH_KEY = DIM_BRANCH.BRANCH_KEY GROUP BY DIM_BRANCH.BRANCH_NAME ORDER BY at_fault_pct DESC
+    question: What is the at-fault incident rate by branch?
+    verified_at: 1781520305
+    use_as_onboarding_question: false
+  - name: '"How many moves did each driver complete?"'
+    sql: SELECT DIM_DRIVER.DRIVER_NAME, SUM(FACT_MOVE.MOVE_COUNT) AS total_moves FROM FACT_MOVE JOIN DIM_DRIVER ON FACT_MOVE.DRIVER_KEY = DIM_DRIVER.DRIVER_KEY GROUP BY DIM_DRIVER.DRIVER_NAME ORDER BY total_moves DESC
+    question: How many moves did each driver complete?
+    verified_at: 1781520305
+    use_as_onboarding_question: false
+  - name: '"What is the average GreenZone score by driver?"'
+    sql: SELECT DIM_DRIVER.DRIVER_NAME, AVG(FACT_TELEMATICS_GREENZONE.GREENZONE_SCORE) AS avg_score FROM FACT_TELEMATICS_GREENZONE JOIN DIM_DRIVER ON FACT_TELEMATICS_GREENZONE.DRIVER_KEY = DIM_DRIVER.DRIVER_KEY WHERE NOT FACT_TELEMATICS_GREENZONE.GREENZONE_SCORE IS NULL GROUP BY DIM_DRIVER.DRIVER_NAME ORDER BY avg_score DESC
+    question: What is the average GreenZone score by driver?
+    verified_at: 1781520305
+    use_as_onboarding_question: false
+  - name: '"Which branches have the most RED tier drivers?"'
+    sql: SELECT DIM_BRANCH.BRANCH_NAME, SUM(FACT_BRANCH_CRS_DAILY.RED_DRIVER_COUNT) AS total_red_drivers FROM FACT_BRANCH_CRS_DAILY JOIN DIM_BRANCH ON FACT_BRANCH_CRS_DAILY.BRANCH_KEY = DIM_BRANCH.BRANCH_KEY GROUP BY DIM_BRANCH.BRANCH_NAME ORDER BY total_red_drivers DESC
+    question: Which branches have the most RED tier drivers?
+    verified_at: 1781520305
+    use_as_onboarding_question: false
+  - name: '"What are the CRS component score breakdowns for each driver?"'
+    sql: SELECT DIM_DRIVER.DRIVER_NAME, FACT_DRIVER_CRS_SCORECARD.INCIDENT_SCORE, FACT_DRIVER_CRS_SCORECARD.GREENZONE_SCORE, FACT_DRIVER_CRS_SCORECARD.CLAIM_SCORE, FACT_DRIVER_CRS_SCORECARD.MOVE_SCORE, FACT_DRIVER_CRS_SCORECARD.TENURE_SCORE, FACT_DRIVER_CRS_SCORECARD.HOURS_SCORE, FACT_DRIVER_CRS_SCORECARD.MINUTES_SCORE, FACT_DRIVER_CRS_SCORECARD.COMPOSITE_RISK_SCORE FROM FACT_DRIVER_CRS_SCORECARD JOIN DIM_DRIVER ON FACT_DRIVER_CRS_SCORECARD.DRIVER_KEY = DIM_DRIVER.DRIVER_KEY ORDER BY FACT_DRIVER_CRS_SCORECARD.COMPOSITE_RISK_SCORE ASC
+    question: What are the CRS component score breakdowns for each driver?
+    verified_at: 1781520305
+    use_as_onboarding_question: false

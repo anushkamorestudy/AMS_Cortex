@@ -1,0 +1,42 @@
+# COTs Deployment Configuration - TEMPLATE
+# Copy this to config.yml and customize for your Snowflake account
+# 
+# Database Configuration
+database: AMS_POC                  # Snowflake database name
+schema: NETRADYNE                     # Schema name
+
+# Stage Names (internal storage for PDFs and app files)
+document_stage: ANALYST_SEMANTIC_STAGE  # Where PDF documents are stored
+app_stage: STREAMLIT_STAGE              # Where Streamlit app files are uploaded
+
+# Table Names
+chunks_table: DOCUMENT_CHUNKS           # Parsed document chunks
+chunks_columns:
+  id: CHUNK_ID                          # Unique chunk identifier
+  text: CHUNK_TEXT                      # Chunk content (indexed for search)
+  file_name: FILE_NAME                  # Source PDF filename
+  file_url: FILE_URL                    # Signed URL to PDF in stage
+  page_number: PAGE_NUMBER              # Page number in PDF
+
+# Function Names
+chunking_function: CHUNK_TEXT           # UDF that splits text into chunks
+
+# Cortex Search Service Configuration
+search_service: DOCUMENT_SEARCH_SERVICE # Cortex Search Service name
+search_service_target_lag: '1 hour'     # How often the search index updates
+
+# Stored Procedure Names
+refresh_procedure: REFRESH_DOCUMENT_CHUNKS  # Procedure to parse new PDFs
+
+# Streamlit App Configuration
+app_name: COTs                    # App name in Snowsight
+app_title: "Commercial Off-the-Shelf (COTS) Q&A"  # App title shown in browser
+
+# Snowflake Connection Defaults (can be overridden by environment variables)
+warehouse: COMPUTE_WH                   # Warehouse for compute
+role: SNOWFLAKE_INTELLIGENCE_ADMIN      # Role with required permissions
+
+# Chunking Algorithm Parameters
+chunking:
+  max_size: 1200      # Target size per chunk in characters
+  overlap: 150        # Overlapping characters between adjacent chunks

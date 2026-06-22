@@ -1,0 +1,17 @@
+# Snowflake CLI project definition
+# Usage: snow streamlit deploy  (requires `snow` CLI installed and configured)
+# Docs: https://docs.snowflake.com/en/developer-guide/snowflake-cli/streamlit/overview
+
+definition_version: 1
+
+streamlit:
+  name: COTs
+  database: AMS_POC
+  schema: NETRADYNE
+  stage: STREAMLIT_STAGE
+  query_warehouse: COMPUTE_WH
+  main_file: CRS_app.py
+  title: "Commercial Off-the-Shelf (COTS) Q&A"
+  artifacts:
+    - CRS_app.py
+    - environment.yml

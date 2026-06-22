@@ -1,0 +1,7 @@
+# Python dependencies for deploy.py (not for the Streamlit app itself).
+# Install with: pip install -r requirements.txt
+
+snowflake-connector-python>=3.6.0
+cryptography>=41.0.0      # required for key-pair auth
+python-dotenv>=1.0.0
+PyYAML>=6.0                # required for config.yml parsing

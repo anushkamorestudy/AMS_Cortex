@@ -1,0 +1,4 @@
+name: sf_env
+channels:
+  - snowflake
+dependencies: []

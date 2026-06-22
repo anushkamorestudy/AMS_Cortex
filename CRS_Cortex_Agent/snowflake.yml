@@ -1,0 +1,17 @@
+# Snowflake CLI project definition for CRS Cortex Agent
+# Deploy with:  snow streamlit deploy
+# Docs: https://docs.snowflake.com/en/developer-guide/snowflake-cli/streamlit/overview
+
+definition_version: 1
+
+streamlit:
+  name: CRS_CORTEX_AGENT
+  database: AMS_POC
+  schema: CRS_GOLD
+  stage: STREAMLIT_STAGE
+  query_warehouse: COMPUTE_WH
+  main_file: CRS_CORTEX_AGENT_APP.py
+  title: "CRS AI Agent - Unified Driver Risk Intelligence"
+  artifacts:
+    - CRS_CORTEX_AGENT_APP.py
+    - environment.yml
